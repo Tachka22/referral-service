@@ -1,0 +1,104 @@
+name: CI pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Build project
+        run: mvn --batch-mode --no-transfer-progress clean package -DskipTests
+
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run tests
+        run: mvn --batch-mode --no-transfer-progress verify
+
+      - name: Run database migrations
+        run: |
+          docker compose up --detach db
+          docker compose run --rm migrate
+
+      - name: Load test data
+        run: docker compose --profile test-data run --rm seed
+
+      - name: Stop test database
+        if: always()
+        run: docker compose down --volumes
+
+#  deploy:
+#    name: Build and publish Docker image
+#    needs: test
+#    runs-on: ubuntu-latest
+#    timeout-minutes: 15
+#
+#    steps:
+#      - name: Checkout repository
+#        uses: actions/checkout@v4
+#
+#      - name: Set up Docker Buildx
+#        uses: docker/setup-buildx-action@v3
+#
+#      - name: Log in to GitHub Container Registry
+#        if: github.event_name != 'pull_request'
+#        uses: docker/login-action@v3
+#        with:
+#          registry: ghcr.io
+#          username: ${{ github.actor }}
+#          password: ${{ secrets.GITHUB_TOKEN }}
+#
+#      - name: Create Docker image tags
+#        id: metadata
+#        uses: docker/metadata-action@v5
+#        with:
+#          images: ghcr.io/${{ github.repository }}
+#          tags: |
+#            type=sha
+#            type=raw,value=latest,enable={{is_default_branch}}
+#
+#      - name: Build and publish Docker image
+#        uses: docker/build-push-action@v6
+#        with:
+#          context: .
+#          push: ${{ github.event_name != 'pull_request' }}
+#          tags: ${{ steps.metadata.outputs.tags }}
+#          labels: ${{ steps.metadata.outputs.labels }}
+#          cache-from: type=gha
+#          cache-to: type=gha,mode=max
