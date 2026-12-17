@@ -7,7 +7,10 @@ import org.postgresql.ds.PGSimpleDataSource;
 import ru.hackathon.repository.UserRepository;
 import ru.hackathon.repository.jdbc.JdbcUserRepository;
 import ru.hackathon.common.http.CurrentUserResolver;
+import ru.hackathon.controller.RegistrationController;
 import ru.hackathon.controller.UserController;
+import ru.hackathon.service.ReferralCodeGenerator;
+import ru.hackathon.service.RegistrationService;
 import ru.hackathon.service.UserService;
 
 import javax.sql.DataSource;
@@ -16,8 +19,11 @@ public final class AppModule extends AbstractModule {
     @Override
     protected void configure() {
         bind(UserRepository.class).to(JdbcUserRepository.class).in(Singleton.class);
+        bind(ReferralCodeGenerator.class).in(Singleton.class);
         bind(UserService.class).in(Singleton.class);
+        bind(RegistrationService.class).in(Singleton.class);
         bind(UserController.class).in(Singleton.class);
+        bind(RegistrationController.class).in(Singleton.class);
         bind(CurrentUserResolver.class).in(Singleton.class);
         bind(Routes.class).in(Singleton.class);
     }
