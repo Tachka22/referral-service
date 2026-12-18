@@ -1,6 +1,7 @@
 package ru.hackathon.repository.jdbc;
 
 import com.google.inject.Inject;
+<<<<<<< HEAD
 import ru.hackathon.model.User;
 import ru.hackathon.repository.FriendshipRepository;
 
@@ -35,6 +36,19 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
     private static final String EXISTS_FRIENDSHIP_SQL = """
             SELECT 1 FROM friendships
             WHERE first_user_id = ? AND second_user_id = ?
+=======
+import ru.hackathon.repository.FriendshipRepository;
+
+import javax.sql.DataSource;
+import java.sql.SQLException;
+import java.util.UUID;
+
+public final class JdbcFriendshipRepository implements FriendshipRepository {
+    private static final String EXISTS_SQL = """
+            SELECT 1 FROM friendships
+            WHERE (first_user_id = ? AND second_user_id = ?)
+               OR (first_user_id = ? AND second_user_id = ?)
+>>>>>>> origin/master
             """;
 
     private final DataSource dataSource;
@@ -45,6 +59,7 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
     }
 
     @Override
+<<<<<<< HEAD
     public List<User> findFriends(UUID userId) {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(SELECT_FRIENDS_SQL)) {
@@ -100,3 +115,20 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
         }
     }
 }
+=======
+    public boolean existsBetween(UUID firstUserId, UUID secondUserId) {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(EXISTS_SQL)) {
+            statement.setObject(1, firstUserId);
+            statement.setObject(2, secondUserId);
+            statement.setObject(3, secondUserId);
+            statement.setObject(4, firstUserId);
+            try (var result = statement.executeQuery()) {
+                return result.next();
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Не удалось проверить, есть ли пользователи друг у друга в друзьях", exception);
+        }
+    }
+}
+>>>>>>> origin/master

@@ -6,11 +6,17 @@ import ru.hackathon.repository.ReferralCodeAlreadyExistsException;
 import ru.hackathon.repository.UserRepository;
 
 import java.util.HashMap;
+<<<<<<< HEAD
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+=======
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+>>>>>>> origin/master
 
 public class InMemoryUserRepository implements UserRepository {
     private final Map<UUID, User> usersById = new HashMap<>();
@@ -55,6 +61,7 @@ public class InMemoryUserRepository implements UserRepository {
         return user;
     }
 
+<<<<<<< HEAD
     @Override
     public List<User> findReferralsByInviterId(UUID inviterId) {
         return usersById.values().stream()
@@ -62,6 +69,8 @@ public class InMemoryUserRepository implements UserRepository {
                 .collect(Collectors.toList());
     }
 
+=======
+>>>>>>> origin/master
     public void put(User user) {
         usersById.put(user.id(), user);
     }
@@ -69,4 +78,8 @@ public class InMemoryUserRepository implements UserRepository {
     public int size() {
         return usersById.size();
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/master

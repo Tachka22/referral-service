@@ -1,16 +1,24 @@
 package ru.hackathon.config;
 
 import com.google.inject.Inject;
+<<<<<<< HEAD
 import io.javalin.Javalin;
 import ru.hackathon.controller.FriendController;
 import ru.hackathon.controller.FriendRequestController;
 import ru.hackathon.controller.RegistrationController;
 import ru.hackathon.controller.UserController;
+=======
+import ru.hackathon.controller.FriendRequestController;
+import ru.hackathon.controller.RegistrationController;
+import ru.hackathon.controller.UserController;
+import io.javalin.Javalin;
+>>>>>>> origin/master
 
 public final class Routes {
     private final UserController userController;
     private final RegistrationController registrationController;
     private final FriendRequestController friendRequestController;
+<<<<<<< HEAD
     private final FriendController friendController;
 
     @Inject
@@ -22,6 +30,15 @@ public final class Routes {
         this.registrationController = registrationController;
         this.friendRequestController = friendRequestController;
         this.friendController = friendController;
+=======
+
+    @Inject
+    public Routes(UserController userController, RegistrationController registrationController,
+                  FriendRequestController friendRequestController) {
+        this.userController = userController;
+        this.registrationController = registrationController;
+        this.friendRequestController = friendRequestController;
+>>>>>>> origin/master
     }
 
     public void register(Javalin app) {
@@ -31,6 +48,7 @@ public final class Routes {
         app.post("/api/friend-requests", friendRequestController::send);
         app.get("/api/me/friend-requests/incoming", friendRequestController::incoming);
         app.get("/api/me/friend-requests/outgoing", friendRequestController::outgoing);
+<<<<<<< HEAD
 
         app.get("/api/me/referral-code", userController::getReferralCode);
         app.get("/api/me/inviter", userController::getInviter);
@@ -42,3 +60,9 @@ public final class Routes {
         app.get("/users/{id}", userController::byId);
     }
 }
+=======
+        app.get("/me", userController::me);
+        app.get("/users/{id}", userController::byId);
+    }
+}
+>>>>>>> origin/master

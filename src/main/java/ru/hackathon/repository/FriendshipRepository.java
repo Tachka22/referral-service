@@ -1,5 +1,6 @@
 package ru.hackathon.repository;
 
+<<<<<<< HEAD
 import ru.hackathon.model.User;
 
 import java.util.List;
@@ -13,3 +14,10 @@ public interface FriendshipRepository {
 
     boolean existsBetween(UUID userId, UUID otherUserId);
 }
+=======
+import java.util.UUID;
+
+public interface FriendshipRepository {
+    boolean existsBetween(UUID firstUserId, UUID secondUserId);
+}
+>>>>>>> origin/master

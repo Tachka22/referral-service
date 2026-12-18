@@ -1,5 +1,6 @@
 package ru.hackathon.common.http;
 
+<<<<<<< HEAD
 public class NotFoundException extends RuntimeException {
 
     private final String code;
@@ -8,6 +9,11 @@ public class NotFoundException extends RuntimeException {
         this("NOT_FOUND", message);
     }
 
+=======
+public final class NotFoundException extends RuntimeException {
+    private final String code;
+
+>>>>>>> origin/master
     public NotFoundException(String code, String message) {
         super(message);
         this.code = code;
@@ -16,4 +22,8 @@ public class NotFoundException extends RuntimeException {
     public String code() {
         return code;
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/master

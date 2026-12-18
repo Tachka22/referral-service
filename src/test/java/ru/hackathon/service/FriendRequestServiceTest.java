@@ -5,11 +5,18 @@ import org.junit.jupiter.api.Test;
 import ru.hackathon.common.http.BadRequestException;
 import ru.hackathon.common.http.ConflictException;
 import ru.hackathon.common.http.NotFoundException;
+<<<<<<< HEAD
+=======
+import ru.hackathon.common.http.UnauthorizedException;
+>>>>>>> origin/master
 import ru.hackathon.model.FriendRequest;
 import ru.hackathon.model.RequestStatus;
 import ru.hackathon.model.User;
 import ru.hackathon.repository.FriendRequestRepository;
+<<<<<<< HEAD
 import ru.hackathon.repository.FriendshipRepository;
+=======
+>>>>>>> origin/master
 import ru.hackathon.support.InMemoryUserRepository;
 
 import java.util.ArrayList;
@@ -34,6 +41,7 @@ class FriendRequestServiceTest {
     private final Set<Set<UUID>> friends = new HashSet<>();
     private final FriendRequestService service = new FriendRequestService(
             new UserService(users), users, requests,
+<<<<<<< HEAD
             new FriendshipRepository() {
                 @Override
                 public List<User> findFriends(UUID userId) {
@@ -50,6 +58,9 @@ class FriendRequestServiceTest {
                     return friends.contains(Set.of(userId, otherUserId));
                 }
             });
+=======
+            (first, second) -> friends.contains(Set.of(first, second)));
+>>>>>>> origin/master
 
     @BeforeEach
     void setUp() {
@@ -64,8 +75,12 @@ class FriendRequestServiceTest {
                 assertThrows(BadRequestException.class, () -> service.send(U1, U1)).code());
         assertEquals("RECIPIENT_NOT_FOUND",
                 assertThrows(NotFoundException.class, () -> service.send(U1, UUID.randomUUID())).code());
+<<<<<<< HEAD
         assertEquals("NOT_FOUND",
                 assertThrows(NotFoundException.class, () -> service.send(UUID.randomUUID(), U2)).code());
+=======
+        assertThrows(UnauthorizedException.class, () -> service.send(UUID.randomUUID(), U2));
+>>>>>>> origin/master
         assertTrue(requests.items.isEmpty());
         assertTrue(friends.isEmpty());
         assertEquals(3, users.size());
@@ -128,4 +143,8 @@ class FriendRequestServiceTest {
             return items.stream().filter(request -> request.senderId().equals(senderId)).toList();
         }
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/master
