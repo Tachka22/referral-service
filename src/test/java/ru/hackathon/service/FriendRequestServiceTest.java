@@ -96,8 +96,13 @@ class FriendRequestServiceTest {
         assertTrue(requests.items.contains(closed));
     }
 
-    private static final class TestFriendRequestRepository implements FriendRequestRepository {
+    private final class TestFriendRequestRepository implements FriendRequestRepository {
         private final List<FriendRequest> items = new ArrayList<>();
+
+        @Override
+        public Optional<FriendRequest> findById(UUID requestId) {
+            return items.stream().filter(request -> request.id().equals(requestId)).findFirst();
+        }
 
         @Override
         public Optional<FriendRequest> findPendingBetween(UUID firstUserId, UUID secondUserId) {
@@ -126,6 +131,37 @@ class FriendRequestServiceTest {
         @Override
         public List<FriendRequest> findOutgoing(UUID senderId) {
             return items.stream().filter(request -> request.senderId().equals(senderId)).toList();
+        }
+
+        @Override
+        public FriendRequest accept(UUID requestId, UUID recipientId) {
+            var request = changeStatus(requestId, RequestStatus.ACCEPTED);
+            friends.add(Set.of(request.senderId(), request.recipientId()));
+            return request;
+        }
+
+        @Override
+        public FriendRequest reject(UUID requestId, UUID recipientId) {
+            return changeStatus(requestId, RequestStatus.REJECTED);
+        }
+
+        @Override
+        public FriendRequest cancel(UUID requestId, UUID senderId) {
+            return changeStatus(requestId, RequestStatus.CANCELLED);
+        }
+
+        private FriendRequest changeStatus(UUID requestId, RequestStatus status) {
+            for (int index = 0; index < items.size(); index++) {
+                var request = items.get(index);
+                if (request.id().equals(requestId)) {
+                    if (request.status() != RequestStatus.PENDING) return request;
+                    var updated = new FriendRequest(
+                            request.id(), request.senderId(), request.recipientId(), status);
+                    items.set(index, updated);
+                    return updated;
+                }
+            }
+            throw new IllegalStateException("Заявка не найдена");
         }
     }
 }

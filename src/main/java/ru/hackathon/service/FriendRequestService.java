@@ -3,8 +3,10 @@ package ru.hackathon.service;
 import com.google.inject.Inject;
 import ru.hackathon.common.http.BadRequestException;
 import ru.hackathon.common.http.ConflictException;
+import ru.hackathon.common.http.ForbiddenException;
 import ru.hackathon.common.http.NotFoundException;
 import ru.hackathon.model.FriendRequest;
+import ru.hackathon.model.RequestStatus;
 import ru.hackathon.repository.FriendRequestRepository;
 import ru.hackathon.repository.FriendshipRepository;
 import ru.hackathon.repository.UserRepository;
@@ -71,5 +73,69 @@ public final class FriendRequestService {
     public List<FriendRequest> outgoing(UUID currentUserId) {
         currentUsers.requireCurrentUser(currentUserId);
         return requests.findOutgoing(currentUserId);
+    }
+
+    public FriendRequest accept(UUID currentUserId, UUID requestId) {
+        currentUsers.requireCurrentUser(currentUserId);
+        var request = findRequest(requestId);
+        requireRecipient(request, currentUserId);
+        if (request.status() == RequestStatus.ACCEPTED) {
+            return request;
+        }
+        if (request.status() != RequestStatus.PENDING) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Заявка уже была отклонена или отменена");
+        }
+        var result = requests.accept(requestId, currentUserId);
+        if (result.status() != RequestStatus.ACCEPTED) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Заявка уже была обработана другим решением");
+        }
+        return result;
+    }
+
+    public FriendRequest reject(UUID currentUserId, UUID requestId) {
+        currentUsers.requireCurrentUser(currentUserId);
+        var request = findRequest(requestId);
+        requireRecipient(request, currentUserId);
+        if (request.status() == RequestStatus.REJECTED) {
+            return request;
+        }
+        if (request.status() != RequestStatus.PENDING) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Заявка уже была принята или отменена");
+        }
+        var result = requests.reject(requestId, currentUserId);
+        if (result.status() != RequestStatus.REJECTED) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Заявка уже была обработана другим решением");
+        }
+        return result;
+    }
+
+    public FriendRequest cancel(UUID currentUserId, UUID requestId) {
+        currentUsers.requireCurrentUser(currentUserId);
+        var request = findRequest(requestId);
+        if (!request.senderId().equals(currentUserId)) {
+            throw new ForbiddenException("Отменить заявку может только её отправитель");
+        }
+        if (request.status() == RequestStatus.CANCELLED) {
+            return request;
+        }
+        if (request.status() != RequestStatus.PENDING) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Нельзя отменить уже обработанную заявку");
+        }
+        var result = requests.cancel(requestId, currentUserId);
+        if (result.status() != RequestStatus.CANCELLED) {
+            throw new ConflictException("REQUEST_ALREADY_DECIDED", "Заявка уже была обработана другим решением");
+        }
+        return result;
+    }
+
+    private FriendRequest findRequest(UUID requestId) {
+        return requests.findById(requestId)
+                .orElseThrow(() -> new NotFoundException("REQUEST_NOT_FOUND", "Заявка не найдена"));
+    }
+
+    private static void requireRecipient(FriendRequest request, UUID currentUserId) {
+        if (!request.recipientId().equals(currentUserId)) {
+            throw new ForbiddenException("Изменить заявку может только её получатель");
+        }
     }
 }
