@@ -6,7 +6,7 @@
 - Maven 3.9+
 - Docker с Docker Compose
 
-## Запуск PostgreSQL
+## Запуск
 
 ```bash
 docker compose up -d
@@ -14,7 +14,7 @@ docker compose up -d
 
 Flyway автоматически применит все ещё не выполненные миграции из `db/migration`.
 
-## Подготовка тестовых данных
+## Заполнение БД тестовыми данными
 
 ```bash
 docker compose --profile test-data run --rm seed
