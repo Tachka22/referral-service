@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: referral
+      POSTGRES_USER: referral
+      POSTGRES_PASSWORD: referral
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U referral -d referral"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: flyway/flyway:13.13-alpine
+    command:
+      - -url=jdbc:postgresql://db:5432/referral
+      - -user=referral
+      - -password=referral
+      - -connectRetries=60
+      - migrate
+    volumes:
+      - ./db/migration:/flyway/sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/referral
+      DB_USER: referral
+      DB_PASSWORD: referral
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  seed:
+    image: postgres:16-alpine
+    profiles:
+      - test-data
+    environment:
+      PGPASSWORD: referral
+    command:
+      - psql
+      - -h
+      - db
+      - -U
+      - referral
+      - -d
+      - referral
+      - -v
+      - ON_ERROR_STOP=1
+      - -f
+      - /test-data/reset_and_seed.sql
+    volumes:
+      - ./db/test-data:/test-data:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata: {}
