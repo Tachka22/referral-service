@@ -24,7 +24,6 @@ public final class UserController {
     }
 
     public void byId(Context ctx) {
-<<<<<<< HEAD
         var requestedId = UUID.fromString(ctx.pathParam("id"));
         ctx.json(toResponse(users.requireAccessToUser(currentUser.resolve(ctx), requestedId)));
     }
@@ -42,17 +41,9 @@ public final class UserController {
     public void getReferrals(Context ctx) {
         UUID userId = currentUser.resolve(ctx);
         ctx.json(users.getReferrals(userId));
-=======
-            var requestedId = UUID.fromString(ctx.pathParam("id"));
-            ctx.json(toResponse(users.requireAccessToUser(currentUser.resolve(ctx), requestedId)));
->>>>>>> origin/master
     }
 
     private static UserResponse toResponse(User user) {
         return new UserResponse(user.id(), user.login(), user.referralCode(), user.invitedById());
     }
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> origin/master
