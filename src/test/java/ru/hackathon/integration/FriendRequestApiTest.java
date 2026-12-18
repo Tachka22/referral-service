@@ -107,6 +107,63 @@ class FriendRequestApiTest {
         assertEquals(outgoing, application.get(U1, OUTGOING));
     }
 
+    @Test
+    void acceptsRequestInOneTransactionAndDoesNotRestoreDeletedFriendship() throws Exception {
+        var sent = JSON.readTree(application.send(U1, U2).body());
+        var requestId = UUID.fromString(sent.get("id").asText());
+
+        var accepted = application.action(U2, requestId, "accept");
+        assertEquals(200, accepted.statusCode());
+        assertEquals("accepted", JSON.readTree(accepted.body()).get("status").asText());
+        assertEquals(1, application.count("SELECT count(*) FROM friendships"));
+        assertEquals(1, application.count("SELECT count(*) FROM friendships WHERE first_user_id = ? AND second_user_id = ?", U1, U2));
+        assertEquals("accepted", application.requestStatus(requestId));
+
+        var repeated = application.action(U2, requestId, "accept");
+        assertEquals(200, repeated.statusCode());
+        assertEquals("accepted", JSON.readTree(repeated.body()).get("status").asText());
+
+        application.execute("DELETE FROM friendships WHERE first_user_id = ? AND second_user_id = ?", U1, U2);
+        var afterDeletion = application.action(U2, requestId, "accept");
+        assertEquals(200, afterDeletion.statusCode());
+        assertEquals(0, application.count("SELECT count(*) FROM friendships"));
+    }
+
+    @Test
+    void rejectsRequestIdempotentlyAndDoesNotAllowChangingDecision() throws Exception {
+        var requestId = UUID.fromString(JSON.readTree(application.send(U1, U2).body()).get("id").asText());
+
+        var rejected = application.action(U2, requestId, "reject");
+        assertEquals(200, rejected.statusCode());
+        assertEquals("rejected", JSON.readTree(rejected.body()).get("status").asText());
+        assertEquals(200, application.action(U2, requestId, "reject").statusCode());
+        assertError(application.action(U2, requestId, "accept"), 409, "REQUEST_ALREADY_DECIDED");
+        assertEquals(0, application.count("SELECT count(*) FROM friendships"));
+        assertEquals("rejected", application.requestStatus(requestId));
+    }
+
+    @Test
+    void cancelsRequestOnlyForSenderAndIsIdempotent() throws Exception {
+        var requestId = UUID.fromString(JSON.readTree(application.send(U1, U2).body()).get("id").asText());
+
+        assertError(application.action(U2, requestId, "cancel"), 403, "FORBIDDEN");
+        var cancelled = application.action(U1, requestId, "cancel");
+        assertEquals(200, cancelled.statusCode());
+        assertEquals("cancelled", JSON.readTree(cancelled.body()).get("status").asText());
+        assertEquals(200, application.action(U1, requestId, "cancel").statusCode());
+        assertError(application.action(U2, requestId, "accept"), 409, "REQUEST_ALREADY_DECIDED");
+        assertEquals("cancelled", application.requestStatus(requestId));
+    }
+
+    @Test
+    void acceptsOrRejectsOnlyForRecipient() throws Exception {
+        var requestId = UUID.fromString(JSON.readTree(application.send(U1, U2).body()).get("id").asText());
+
+        assertError(application.action(U1, requestId, "accept"), 403, "FORBIDDEN");
+        assertError(application.action(U3, requestId, "reject"), 403, "FORBIDDEN");
+        assertEquals("pending", application.requestStatus(requestId));
+    }
+
     static final class TestApplication implements AutoCloseable {
         private final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
         private DataSource dataSource;
@@ -176,6 +233,16 @@ class FriendRequestApiTest {
             return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         }
 
+        HttpResponse<String> action(UUID userId, UUID requestId, String action) throws Exception {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port()
+                            + "/api/friend-requests/" + requestId + "/" + action))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("X-User-Id", userId.toString())
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+
         JsonNode get(UUID user, String path) throws Exception {
             var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port() + path))
                     .timeout(Duration.ofSeconds(15)).header("X-User-Id", user.toString()).GET().build();
@@ -191,7 +258,18 @@ class FriendRequestApiTest {
             return id;
         }
 
-        private void execute(String sql, Object... parameters) throws Exception {
+        String requestStatus(UUID requestId) throws Exception {
+            try (var connection = dataSource.getConnection();
+                 var statement = connection.prepareStatement("SELECT status FROM friend_requests WHERE id = ?")) {
+                statement.setObject(1, requestId);
+                try (var result = statement.executeQuery()) {
+                    assertTrue(result.next());
+                    return result.getString("status");
+                }
+            }
+        }
+
+        void execute(String sql, Object... parameters) throws Exception {
             try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
                 for (int i = 0; i < parameters.length; i++) statement.setObject(i + 1, parameters[i]);
                 statement.executeUpdate();

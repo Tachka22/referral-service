@@ -29,6 +29,9 @@ public final class Routes {
         app.post("/api/register", registrationController::register);
         app.post("/api/register/join", registrationController::registerByInvite);
         app.post("/api/friend-requests", friendRequestController::send);
+        app.post("/api/friend-requests/{requestId}/accept", friendRequestController::accept);
+        app.post("/api/friend-requests/{requestId}/reject", friendRequestController::reject);
+        app.post("/api/friend-requests/{requestId}/cancel", friendRequestController::cancel);
         app.get("/api/me/friend-requests/incoming", friendRequestController::incoming);
         app.get("/api/me/friend-requests/outgoing", friendRequestController::outgoing);
         app.get("/api/me/referral-code", userController::getReferralCode);

@@ -15,6 +15,8 @@ import java.util.UUID;
 
 public final class JdbcFriendRequestRepository implements FriendRequestRepository {
     private static final String COLUMNS = "id, sender_id, recipient_id, status";
+    private static final String FIND_BY_ID_SQL = "SELECT " + COLUMNS + " FROM friend_requests WHERE id = ?";
+    private static final String FIND_BY_ID_FOR_UPDATE_SQL = FIND_BY_ID_SQL + " FOR UPDATE";
     private static final String FIND_PENDING_SQL = "SELECT " + COLUMNS + """
              FROM friend_requests WHERE status = 'pending'
             AND ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
@@ -31,6 +33,14 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
             """;
     private static final String OUTGOING_SQL = "SELECT " + COLUMNS + """
              FROM friend_requests WHERE sender_id = ? ORDER BY id
+            """;
+    private static final String ACCEPT_SQL = "UPDATE friend_requests SET status = 'accepted' WHERE id = ?";
+    private static final String REJECT_SQL = "UPDATE friend_requests SET status = 'rejected' WHERE id = ?";
+    private static final String CANCEL_SQL = "UPDATE friend_requests SET status = 'cancelled' WHERE id = ?";
+    private static final String INSERT_FRIENDSHIP_SQL = """
+            INSERT INTO friendships (first_user_id, second_user_id)
+            VALUES (?, ?)
+            ON CONFLICT DO NOTHING
             """;
 
     private final DataSource dataSource;
@@ -57,6 +67,19 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
     }
 
     @Override
+    public Optional<FriendRequest> findById(UUID requestId) {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(FIND_BY_ID_SQL)) {
+            statement.setObject(1, requestId);
+            try (var result = statement.executeQuery()) {
+                return result.next() ? Optional.of(mapRequest(result)) : Optional.empty();
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Не удалось загрузить заявку из базы данных", exception);
+        }
+    }
+
+    @Override
     public Optional<FriendRequest> tryCreatePending(UUID id, UUID senderId, UUID recipientId) {
         try (var connection = dataSource.getConnection();
              var statement = connection.prepareStatement(INSERT_SQL)) {
@@ -79,6 +102,74 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
     @Override
     public List<FriendRequest> findOutgoing(UUID senderId) {
         return findAll(OUTGOING_SQL, senderId);
+    }
+
+    @Override
+    public FriendRequest accept(UUID requestId, UUID recipientId) {
+        return changeStatus(requestId, recipientId, RequestStatus.ACCEPTED, ACCEPT_SQL, true);
+    }
+
+    @Override
+    public FriendRequest reject(UUID requestId, UUID recipientId) {
+        return changeStatus(requestId, recipientId, RequestStatus.REJECTED, REJECT_SQL, false);
+    }
+
+    @Override
+    public FriendRequest cancel(UUID requestId, UUID senderId) {
+        return changeStatus(requestId, senderId, RequestStatus.CANCELLED, CANCEL_SQL, false);
+    }
+
+    private FriendRequest changeStatus(UUID requestId, UUID actorId, RequestStatus targetStatus,
+                                       String updateSql, boolean createFriendship) {
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                var request = lockById(connection, requestId);
+                if (request == null) {
+                    throw new IllegalStateException("Заявка не найдена");
+                }
+                if (!request.recipientId().equals(actorId) && !request.senderId().equals(actorId)) {
+                    throw new IllegalStateException("Пользователь не является участником заявки");
+                }
+                if (request.status() == RequestStatus.PENDING) {
+                    try (var update = connection.prepareStatement(updateSql)) {
+                        update.setObject(1, requestId);
+                        update.executeUpdate();
+                    }
+                    if (createFriendship) {
+                        insertFriendship(connection, request.senderId(), request.recipientId());
+                    }
+                    request = new FriendRequest(request.id(), request.senderId(), request.recipientId(), targetStatus);
+                }
+                connection.commit();
+                return request;
+            } catch (RuntimeException | SQLException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Не удалось изменить статус заявки", exception);
+        }
+    }
+
+    private FriendRequest lockById(java.sql.Connection connection, UUID requestId) throws SQLException {
+        try (var statement = connection.prepareStatement(FIND_BY_ID_FOR_UPDATE_SQL)) {
+            statement.setObject(1, requestId);
+            try (var result = statement.executeQuery()) {
+                return result.next() ? mapRequest(result) : null;
+            }
+        }
+    }
+
+    private static void insertFriendship(java.sql.Connection connection, UUID senderId, UUID recipientId)
+            throws SQLException {
+        var first = senderId.compareTo(recipientId) < 0 ? senderId : recipientId;
+        var second = senderId.compareTo(recipientId) < 0 ? recipientId : senderId;
+        try (var statement = connection.prepareStatement(INSERT_FRIENDSHIP_SQL)) {
+            statement.setObject(1, first);
+            statement.setObject(2, second);
+            statement.executeUpdate();
+        }
     }
 
     private List<FriendRequest> findAll(String sql, UUID userId) {
