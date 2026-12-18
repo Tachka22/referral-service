@@ -28,8 +28,29 @@ jobs:
           java-version: "17"
           cache: maven
 
+<<<<<<< HEAD
+      - name: Configure Maven mirror
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml << 'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: Build project
+        run: mvn --batch-mode --no-transfer-progress -Daether.connector.http.retryHandler.count=6 clean package -DskipTests
+=======
       - name: Build project
         run: mvn --batch-mode --no-transfer-progress clean package -DskipTests
+>>>>>>> origin/master
 
   test:
     name: Test
@@ -48,8 +69,29 @@ jobs:
           java-version: "17"
           cache: maven
 
+<<<<<<< HEAD
+      - name: Configure Maven mirror
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml << 'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: Run tests
+        run: mvn --batch-mode --no-transfer-progress -Daether.connector.http.retryHandler.count=6 verify
+=======
       - name: Run tests
         run: mvn --batch-mode --no-transfer-progress verify
+>>>>>>> origin/master
 
       - name: Run database migrations
         run: |
@@ -101,4 +143,8 @@ jobs:
 #          tags: ${{ steps.metadata.outputs.tags }}
 #          labels: ${{ steps.metadata.outputs.labels }}
 #          cache-from: type=gha
+<<<<<<< HEAD
 #          cache-to: type=gha,mode=max
+=======
+#          cache-to: type=gha,mode=max
+>>>>>>> origin/master

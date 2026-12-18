@@ -13,6 +13,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+<<<<<<< HEAD
+import java.util.ArrayList;
+import java.util.List;
+=======
+>>>>>>> origin/master
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +27,11 @@ public final class JdbcUserRepository implements UserRepository {
             "SELECT " + USER_COLUMNS + " FROM users WHERE id = ?";
     private static final String SELECT_BY_REFERRAL_CODE_SQL =
             "SELECT " + USER_COLUMNS + " FROM users WHERE referral_code = ?";
+<<<<<<< HEAD
+    private static final String SELECT_REFERRALS_SQL =
+            "SELECT " + USER_COLUMNS + " FROM users WHERE invited_by_id = ? ORDER BY login";
+=======
+>>>>>>> origin/master
     private static final String INSERT_SQL =
             "INSERT INTO users (id, login, referral_code, invited_by_id) VALUES (?, ?, ?, ?)";
 
@@ -43,6 +53,26 @@ public final class JdbcUserRepository implements UserRepository {
     }
 
     @Override
+<<<<<<< HEAD
+    public List<User> findReferralsByInviterId(UUID inviterId) {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(SELECT_REFERRALS_SQL)) {
+            statement.setObject(1, inviterId);
+            try (var result = statement.executeQuery()) {
+                var users = new ArrayList<User>();
+                while (result.next()) {
+                    users.add(mapUser(result));
+                }
+                return users;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Не удалось найти приглашённых пользователей", exception);
+        }
+    }
+
+    @Override
+=======
+>>>>>>> origin/master
     public boolean existsByLogin(String login) {
         return exists("SELECT 1 FROM users WHERE login = ?", login);
     }
@@ -158,4 +188,8 @@ public final class JdbcUserRepository implements UserRepository {
         }
         return exception.getMessage() != null && exception.getMessage().contains("referral_code");
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/master
