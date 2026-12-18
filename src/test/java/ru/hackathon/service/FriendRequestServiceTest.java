@@ -10,6 +10,7 @@ import ru.hackathon.model.FriendRequest;
 import ru.hackathon.model.RequestStatus;
 import ru.hackathon.model.User;
 import ru.hackathon.repository.FriendRequestRepository;
+import ru.hackathon.repository.FriendshipRepository;
 import ru.hackathon.support.InMemoryUserRepository;
 
 import java.util.ArrayList;
@@ -34,7 +35,22 @@ class FriendRequestServiceTest {
     private final Set<Set<UUID>> friends = new HashSet<>();
     private final FriendRequestService service = new FriendRequestService(
             new UserService(users), users, requests,
-            (first, second) -> friends.contains(Set.of(first, second)));
+            new FriendshipRepository() {
+                @Override
+                public List<User> findFriends(UUID userId) {
+                    return List.of();
+                }
+
+                @Override
+                public boolean deleteFriendship(UUID userId, UUID friendId) {
+                    return friends.remove(Set.of(userId, friendId));
+                }
+
+                @Override
+                public boolean existsBetween(UUID userId, UUID otherUserId) {
+                    return friends.contains(Set.of(userId, otherUserId));
+                }
+            });
 
     @BeforeEach
     void setUp() {
