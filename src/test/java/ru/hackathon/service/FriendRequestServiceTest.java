@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import ru.hackathon.common.http.BadRequestException;
 import ru.hackathon.common.http.ConflictException;
 import ru.hackathon.common.http.NotFoundException;
-import ru.hackathon.common.http.UnauthorizedException;
 import ru.hackathon.model.FriendRequest;
 import ru.hackathon.model.RequestStatus;
 import ru.hackathon.model.User;
@@ -65,7 +64,8 @@ class FriendRequestServiceTest {
                 assertThrows(BadRequestException.class, () -> service.send(U1, U1)).code());
         assertEquals("RECIPIENT_NOT_FOUND",
                 assertThrows(NotFoundException.class, () -> service.send(U1, UUID.randomUUID())).code());
-        assertThrows(UnauthorizedException.class, () -> service.send(UUID.randomUUID(), U2));
+        assertEquals("NOT_FOUND",
+                assertThrows(NotFoundException.class, () -> service.send(UUID.randomUUID(), U2)).code());
         assertTrue(requests.items.isEmpty());
         assertTrue(friends.isEmpty());
         assertEquals(3, users.size());
