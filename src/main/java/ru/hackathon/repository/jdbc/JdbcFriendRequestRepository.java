@@ -37,11 +37,6 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
     private static final String ACCEPT_SQL = "UPDATE friend_requests SET status = 'accepted' WHERE id = ?";
     private static final String REJECT_SQL = "UPDATE friend_requests SET status = 'rejected' WHERE id = ?";
     private static final String CANCEL_SQL = "UPDATE friend_requests SET status = 'cancelled' WHERE id = ?";
-    private static final String INSERT_FRIENDSHIP_SQL = """
-            INSERT INTO friendships (first_user_id, second_user_id)
-            VALUES (?, ?)
-            ON CONFLICT DO NOTHING
-            """;
 
     private final DataSource dataSource;
 
@@ -137,7 +132,7 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
                         update.executeUpdate();
                     }
                     if (createFriendship) {
-                        insertFriendship(connection, request.senderId(), request.recipientId());
+                        JdbcFriendshipRepository.insertFriendship(connection, request.senderId(), request.recipientId());
                     }
                     request = new FriendRequest(request.id(), request.senderId(), request.recipientId(), targetStatus);
                 }
@@ -158,17 +153,6 @@ public final class JdbcFriendRequestRepository implements FriendRequestRepositor
             try (var result = statement.executeQuery()) {
                 return result.next() ? mapRequest(result) : null;
             }
-        }
-    }
-
-    private static void insertFriendship(java.sql.Connection connection, UUID senderId, UUID recipientId)
-            throws SQLException {
-        var first = senderId.compareTo(recipientId) < 0 ? senderId : recipientId;
-        var second = senderId.compareTo(recipientId) < 0 ? recipientId : senderId;
-        try (var statement = connection.prepareStatement(INSERT_FRIENDSHIP_SQL)) {
-            statement.setObject(1, first);
-            statement.setObject(2, second);
-            statement.executeUpdate();
         }
     }
 

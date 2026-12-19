@@ -130,6 +130,28 @@ class FriendRequestApiTest {
     }
 
     @Test
+    void acceptsAndRemovesFriendshipWhenUuidsHaveDifferentSignBits() throws Exception {
+        var sender = UUID.fromString("80000000-0000-4000-8000-000000000004");
+        application.execute("INSERT INTO users (id, login, referral_code) VALUES (?, 'user4', 'DEMO0004')", sender);
+
+        var sent = application.send(sender, U1);
+        assertEquals(200, sent.statusCode(), sent.body());
+        var requestId = UUID.fromString(JSON.readTree(sent.body()).get("id").asText());
+        var accepted = application.action(U1, requestId, "accept");
+        assertEquals(200, accepted.statusCode(), accepted.body());
+        assertEquals("accepted", application.requestStatus(requestId));
+        assertEquals(1, application.count(
+                "SELECT count(*) FROM friendships WHERE first_user_id = ? AND second_user_id = ?", U1, sender));
+        assertError(application.send(U1, sender), 409, "ALREADY_FRIENDS");
+        assertError(application.send(sender, U1), 409, "ALREADY_FRIENDS");
+
+        var deleted = application.deleteFriend(sender, U1);
+        assertEquals(204, deleted.statusCode(), deleted.body());
+        assertTrue(application.get(sender, "/api/me/friends").isEmpty());
+        assertTrue(application.get(U1, "/api/me/friends").isEmpty());
+    }
+
+    @Test
     void rejectsRequestIdempotentlyAndDoesNotAllowChangingDecision() throws Exception {
         var requestId = UUID.fromString(JSON.readTree(application.send(U1, U2).body()).get("id").asText());
 
@@ -239,6 +261,16 @@ class FriendRequestApiTest {
                     .timeout(Duration.ofSeconds(15))
                     .header("X-User-Id", userId.toString())
                     .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+
+        HttpResponse<String> deleteFriend(UUID userId, UUID friendId) throws Exception {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + app.port()
+                            + "/api/me/friends/" + friendId))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("X-User-Id", userId.toString())
+                    .DELETE()
                     .build();
             return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         }

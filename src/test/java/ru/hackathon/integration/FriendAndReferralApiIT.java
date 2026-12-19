@@ -244,9 +244,8 @@ class FriendAndReferralApiIT {
     }
 
     private static void insertFriendship(UUID firstUserId, UUID secondUserId) throws Exception {
-        var first = firstUserId.compareTo(secondUserId) < 0 ? firstUserId : secondUserId;
-        var second = firstUserId.compareTo(secondUserId) < 0 ? secondUserId : firstUserId;
-        execute("INSERT INTO friendships (first_user_id, second_user_id) VALUES (?, ?)", first, second);
+        execute("INSERT INTO friendships (first_user_id, second_user_id) VALUES (LEAST(?, ?), GREATEST(?, ?))",
+                firstUserId, secondUserId, firstUserId, secondUserId);
     }
 
     private static void execute(String sql, Object... parameters) throws Exception {
