@@ -41,6 +41,13 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - app
+
   seed:
     image: postgres:16-alpine
     profiles:
