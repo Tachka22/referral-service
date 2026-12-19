@@ -27,15 +27,18 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
             ORDER BY u.login
             """;
 
-    private static final String DELETE_FRIENDSHIP_SQL = """
-            DELETE FROM friendships
-            WHERE first_user_id = ? AND second_user_id = ?
+    // PostgreSQL сравнивает UUID иначе, чем UUID.compareTo. Порядок пары задаёт сама БД.
+    private static final String INSERT_FRIENDSHIP_SQL = """
+            INSERT INTO friendships (first_user_id, second_user_id)
+            VALUES (LEAST(?, ?), GREATEST(?, ?))
+            ON CONFLICT DO NOTHING
             """;
 
-    private static final String EXISTS_FRIENDSHIP_SQL = """
-            SELECT 1 FROM friendships
-            WHERE first_user_id = ? AND second_user_id = ?
+    private static final String FRIENDSHIP_CONDITION = """
+            WHERE first_user_id = LEAST(?, ?) AND second_user_id = GREATEST(?, ?)
             """;
+    private static final String DELETE_FRIENDSHIP_SQL = "DELETE FROM friendships " + FRIENDSHIP_CONDITION;
+    private static final String EXISTS_FRIENDSHIP_SQL = "SELECT 1 FROM friendships " + FRIENDSHIP_CONDITION;
 
     private final DataSource dataSource;
 
@@ -68,15 +71,25 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
         }
     }
 
+    private static void bindPair(PreparedStatement statement, UUID userId, UUID otherUserId) throws SQLException {
+        statement.setObject(1, userId);
+        statement.setObject(2, otherUserId);
+        statement.setObject(3, userId);
+        statement.setObject(4, otherUserId);
+    }
+
+    static void insertFriendship(Connection connection, UUID userId, UUID friendId) throws SQLException {
+        try (var statement = connection.prepareStatement(INSERT_FRIENDSHIP_SQL)) {
+            bindPair(statement, userId, friendId);
+            statement.executeUpdate();
+        }
+    }
+
     @Override
     public boolean deleteFriendship(UUID userId, UUID friendId) {
-        UUID first = userId.compareTo(friendId) < 0 ? userId : friendId;
-        UUID second = userId.compareTo(friendId) < 0 ? friendId : userId;
-
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(DELETE_FRIENDSHIP_SQL)) {
-            statement.setObject(1, first);
-            statement.setObject(2, second);
+            bindPair(statement, userId, friendId);
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Не удалось удалить дружескую связь", exception);
@@ -85,13 +98,9 @@ public final class JdbcFriendshipRepository implements FriendshipRepository {
 
     @Override
     public boolean existsBetween(UUID userId, UUID otherUserId) {
-        UUID first = userId.compareTo(otherUserId) < 0 ? userId : otherUserId;
-        UUID second = userId.compareTo(otherUserId) < 0 ? otherUserId : userId;
-
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(EXISTS_FRIENDSHIP_SQL)) {
-            statement.setObject(1, first);
-            statement.setObject(2, second);
+            bindPair(statement, userId, otherUserId);
             try (ResultSet result = statement.executeQuery()) {
                 return result.next();
             }
