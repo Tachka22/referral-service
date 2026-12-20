@@ -36,6 +36,9 @@ class RegistrationApiTest {
         ErrorHandlers.register(app);
         app.post("/api/register", controller::register);
         app.post("/api/register/join", controller::registerByInvite);
+        app.get("/internal-error", ctx -> {
+            throw new IllegalStateException("Детали внутренней ошибки");
+        });
         app.start(0);
         port = app.port();
     }
@@ -131,6 +134,25 @@ class RegistrationApiTest {
         var empty = post("/api/register", "");
         assertEquals(400, empty.statusCode());
         assertEquals("INVALID_REQUEST", json.readTree(empty.body()).get("code").asText());
+    }
+
+    @Test
+    void get_internal_error_when_unexpected_exception_occurs_returns_json_server_error() throws Exception {
+        // Arrange
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/internal-error"))
+                .GET()
+                .build();
+
+        // Act
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        // Assert
+        assertEquals(500, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        var body = json.readTree(response.body());
+        assertEquals("INTERNAL_SERVER_ERROR", body.get("code").asText());
+        assertEquals("Внутренняя ошибка сервера", body.get("message").asText());
+        assertFalse(response.body().contains("Детали внутренней ошибки"));
     }
 
     private JsonNode register(String login) throws Exception {

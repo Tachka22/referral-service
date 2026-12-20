@@ -27,11 +27,11 @@ public class UserService {
     }
 
     public User requireAccessToUser(UUID currentUserId, UUID requestedId) {
+        var currentUser = requireCurrentUser(currentUserId);
         if (!currentUserId.equals(requestedId)) {
             throw new ForbiddenException("Нет доступа к другому пользователю");
         }
-        return userRepository.findById(requestedId)
-                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+        return currentUser;
     }
 
     public ReferralCodeResponse getReferralCode(UUID userId) {

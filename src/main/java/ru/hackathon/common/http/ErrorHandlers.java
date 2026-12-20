@@ -1,9 +1,13 @@
 package ru.hackathon.common.http;
 
 import io.javalin.Javalin;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import ru.hackathon.dto.error.ErrorResponse;
 
 public final class ErrorHandlers {
+    private static final Logger LOG = LoggerFactory.getLogger(ErrorHandlers.class);
+
     private ErrorHandlers() {
     }
 
@@ -18,5 +22,9 @@ public final class ErrorHandlers {
                 (exception, ctx) -> ctx.status(404).json(new ErrorResponse(exception.code(), exception.getMessage())));
         app.exception(ConflictException.class,
                 (exception, ctx) -> ctx.status(409).json(new ErrorResponse(exception.code(), exception.getMessage())));
+        app.exception(Exception.class, (exception, ctx) -> {
+            LOG.error("Необработанная ошибка HTTP-запроса", exception);
+            ctx.status(500).json(new ErrorResponse("INTERNAL_SERVER_ERROR", "Внутренняя ошибка сервера"));
+        });
     }
 }

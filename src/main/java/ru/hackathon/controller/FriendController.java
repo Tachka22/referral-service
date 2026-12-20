@@ -31,9 +31,10 @@ public final class FriendController {
         try {
             friendId = UUID.fromString(ctx.pathParam("friendId"));
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Некорректный friendId");
+            throw new BadRequestException("INVALID_FRIEND_ID", "ID друга должен быть корректным UUID");
         }
         friendService.deleteFriend(userId, friendId);
         ctx.status(204);
+        ctx.res().setContentType(null);
     }
 }

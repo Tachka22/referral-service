@@ -108,6 +108,7 @@ class FriendAndReferralApiIT {
 
         // Assert
         assertEquals(204, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").isEmpty());
         assertEquals(0, firstUserFriends.size());
         assertEquals(0, secondUserFriends.size());
         assertEquals(0, count("SELECT count(*) FROM friendships"));
@@ -212,6 +213,87 @@ class FriendAndReferralApiIT {
         // Assert
         assertUnauthorized(referralResponse);
         assertUnauthorized(friendsResponse);
+    }
+
+    @Test
+    void get_user_when_path_id_is_invalid_returns_bad_request() throws Exception {
+        // Arrange
+        var invalidUserId = "not-a-uuid";
+        var userRequest = request("/users/" + invalidUserId)
+                .header("X-User-Id", U1.toString())
+                .GET()
+                .build();
+
+        // Act
+        var response = CLIENT.send(userRequest, HttpResponse.BodyHandlers.ofString());
+
+        // Assert
+        assertEquals(400, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        var body = JSON.readTree(response.body());
+        assertEquals("INVALID_USER_ID", body.get("code").asText());
+        assertEquals("ID пользователя должен быть корректным UUID", body.get("message").asText());
+    }
+
+    @Test
+    void get_user_when_current_user_does_not_exist_returns_not_found() throws Exception {
+        // Arrange
+        var unknownCurrentUserId = UUID.fromString("99999999-9999-9999-9999-999999999999");
+        var userRequest = request("/users/" + U1)
+                .header("X-User-Id", unknownCurrentUserId.toString())
+                .GET()
+                .build();
+
+        // Act
+        var response = CLIENT.send(userRequest, HttpResponse.BodyHandlers.ofString());
+
+        // Assert
+        assertEquals(404, response.statusCode());
+        var body = JSON.readTree(response.body());
+        assertEquals("NOT_FOUND", body.get("code").asText());
+        assertEquals("Пользователь не найден", body.get("message").asText());
+    }
+
+    @Test
+    void get_user_when_header_is_missing_and_path_id_is_invalid_returns_unauthorized() throws Exception {
+        // Arrange
+        var userRequest = request("/users/not-a-uuid").GET().build();
+
+        // Act
+        var response = CLIENT.send(userRequest, HttpResponse.BodyHandlers.ofString());
+
+        // Assert
+        assertUnauthorized(response);
+    }
+
+    @Test
+    void delete_friend_when_friend_id_does_not_exist_returns_not_found() throws Exception {
+        // Arrange
+        var unknownFriendId = UUID.fromString("99999999-9999-9999-9999-999999999999");
+
+        // Act
+        var response = delete(U1, "/api/me/friends/" + unknownFriendId);
+
+        // Assert
+        assertEquals(404, response.statusCode());
+        var body = JSON.readTree(response.body());
+        assertEquals("FRIEND_NOT_FOUND", body.get("code").asText());
+        assertEquals("Пользователь не найден", body.get("message").asText());
+    }
+
+    @Test
+    void delete_friend_when_friend_id_is_invalid_returns_bad_request() throws Exception {
+        // Arrange
+        var invalidFriendId = "not-a-uuid";
+
+        // Act
+        var response = delete(U1, "/api/me/friends/" + invalidFriendId);
+
+        // Assert
+        assertEquals(400, response.statusCode());
+        var body = JSON.readTree(response.body());
+        assertEquals("INVALID_FRIEND_ID", body.get("code").asText());
+        assertEquals("ID друга должен быть корректным UUID", body.get("message").asText());
     }
 
     private static void applySchema() throws Exception {

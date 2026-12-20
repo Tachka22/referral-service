@@ -33,6 +33,8 @@ public class FriendService {
     public void deleteFriend(UUID userId, UUID friendId) {
         userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+        userRepository.findById(friendId)
+                .orElseThrow(() -> new NotFoundException("FRIEND_NOT_FOUND", "Пользователь не найден"));
 
         friendshipRepository.deleteFriendship(userId, friendId);
     }
