@@ -1,0 +1,101 @@
+@baseUrl = http://localhost:8080
+
+### UUID из скрипта заполнения тестовыми данными
+@u1 = 00000000-0000-0000-0000-000000000001
+@u2 = 00000000-0000-0000-0000-000000000002
+
+### Проверить доступность сервиса
+GET {{baseUrl}}/health
+
+### Зарегистрироваться без приглашения
+POST {{baseUrl}}/api/register
+Content-Type: application/json
+
+{
+  "login": "user6"
+}
+
+### Зарегистрироваться по реферальному коду из JSON
+POST {{baseUrl}}/api/register/join
+Content-Type: application/json
+
+{
+  "login": "user7",
+  "referralCode": "8KM6495T"
+}
+
+### Зарегистрироваться по реферальному коду из ссылки
+POST {{baseUrl}}/api/register/join?ref=DEMO0001
+Content-Type: application/json
+
+{
+  "login": "user8"
+}
+
+### Получить свой реферальный код
+GET {{baseUrl}}/api/me/referral-code
+Accept: application/json
+X-User-Id: {{u1}}
+
+### Получить ID пригласившего
+GET {{baseUrl}}/api/me/inviter
+Accept: application/json
+X-User-Id: {{u2}}
+
+### Получить список приглашённых пользователей
+GET {{baseUrl}}/api/me/referrals
+Accept: application/json
+X-User-Id: {{u1}}
+
+### Отправить заявку в друзья и сохранить её ID
+POST {{baseUrl}}/api/friend-requests
+Content-Type: application/json
+Accept: application/json
+X-User-Id: {{u1}}
+
+{
+  "recipientId": "{{u2}}"
+}
+
+> {%
+    client.global.set("requestId", response.body.id);
+%}
+
+### Получить входящие открытые заявки
+GET {{baseUrl}}/api/me/friend-requests/incoming
+Accept: application/json
+X-User-Id: {{u2}}
+
+### Получить исходящие заявки
+GET {{baseUrl}}/api/me/friend-requests/outgoing
+Accept: application/json
+X-User-Id: {{u1}}
+
+### Принять заявку получателем
+POST {{baseUrl}}/api/friend-requests/{{requestId}}/accept
+Accept: application/json
+X-User-Id: {{u2}}
+
+### Отклонить заявку получателем
+POST {{baseUrl}}/api/friend-requests/{{requestId}}/reject
+Accept: application/json
+X-User-Id: {{u2}}
+
+### Отменить заявку отправителем
+POST {{baseUrl}}/api/friend-requests/{{requestId}}/cancel
+Accept: application/json
+X-User-Id: {{u1}}
+
+### Получить список друзей
+GET {{baseUrl}}/api/me/friends
+Accept: application/json
+X-User-Id: {{u1}}
+
+### Удалить дружескую связь
+DELETE {{baseUrl}}/api/me/friends/{{u2}}
+X-User-Id: {{u1}}
+
+### Получить данные текущего пользователя
+GET {{baseUrl}}/me
+Accept: application/json
+X-User-Id: {{u1}}

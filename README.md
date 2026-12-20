@@ -213,23 +213,28 @@ U5 = 00000000-0000-0000-0000-000000000005
 | GET | `/me` | Получить данные текущего пользователя | `200` |
 | GET | `/users/{id}` | Получить свои данные по ID | `200` |
 
-### Curl-запросы для всех эндпоинтов
+### Curl-сценарии
 
-В примерах используются тестовые ID из `reset_and_seed.sql`:
+Сначала заполните тестовую базу и задайте переменные (всё делать в одной сессии):
 
 ```bash
+docker compose --profile test-data run --rm seed
+
 BASE_URL="http://localhost:8080"
 U1="00000000-0000-0000-0000-000000000001"
 U2="00000000-0000-0000-0000-000000000002"
+U3="00000000-0000-0000-0000-000000000003"
+U4="00000000-0000-0000-0000-000000000004"
+U5="00000000-0000-0000-0000-000000000005"
 ```
 
-#### Проверка сервиса
+Доступность сервиса проверяется отдельно:
 
 ```bash
 curl -i "${BASE_URL}/health"
 ```
 
-#### Регистрация без приглашения
+#### 1. Регистрация пользователя без приглашения
 
 ```bash
 curl -i -X POST "${BASE_URL}/api/register" \
@@ -237,7 +242,21 @@ curl -i -X POST "${BASE_URL}/api/register" \
   -d '{"login":"user6"}'
 ```
 
-#### Регистрация по реферальному коду
+#### 2. Получение персонального реферального кода
+
+```bash
+curl -i "${BASE_URL}/api/me/referral-code" \
+  -H "X-User-Id: ${U1}"
+```
+
+Повторный запрос возвращает тот же код:
+
+```bash
+curl -i "${BASE_URL}/api/me/referral-code" \
+  -H "X-User-Id: ${U1}"
+```
+
+#### 3. Регистрация нового пользователя по приглашению
 
 Код можно передать в JSON:
 
@@ -247,7 +266,13 @@ curl -i -X POST "${BASE_URL}/api/register/join" \
   -d '{"login":"user7","referralCode":"DEMO0001"}'
 ```
 
-Или в ссылке:
+Сохраните `id` из ответа — он понадобится далее:
+
+```bash
+JOINED_USER_ID="ID-ПОЛЬЗОВАТЕЛЯ-USER7"
+```
+
+Код из ссылки обрабатывается так же:
 
 ```bash
 curl -i -X POST "${BASE_URL}/api/register/join?ref=DEMO0001" \
@@ -255,28 +280,23 @@ curl -i -X POST "${BASE_URL}/api/register/join?ref=DEMO0001" \
   -d '{"login":"user8"}'
 ```
 
-#### Получение реферального кода
+#### 4. Сохранение и просмотр реферальной связи
 
-```bash
-curl -i "${BASE_URL}/api/me/referral-code" \
-  -H "X-User-Id: ${U1}"
-```
-
-#### Получение пригласившего
+Новый пользователь видит пригласившего:
 
 ```bash
 curl -i "${BASE_URL}/api/me/inviter" \
-  -H "X-User-Id: ${U2}"
+  -H "X-User-Id: ${JOINED_USER_ID}"
 ```
 
-#### Получение списка приглашённых
+Пригласивший видит нового пользователя в своём списке:
 
 ```bash
 curl -i "${BASE_URL}/api/me/referrals" \
   -H "X-User-Id: ${U1}"
 ```
 
-#### Отправка заявки в друзья
+#### 5. Отправка заявки в друзья
 
 ```bash
 curl -i -X POST "${BASE_URL}/api/friend-requests" \
@@ -285,71 +305,158 @@ curl -i -X POST "${BASE_URL}/api/friend-requests" \
   -d "{\"recipientId\":\"${U2}\"}"
 ```
 
-#### Просмотр входящих заявок
+Сохраните `id` заявки из ответа:
+
+```bash
+ACCEPT_REQUEST_ID="ID-ЗАЯВКИ-U1-U2"
+```
+
+Получатель видит заявку во входящих, а отправитель — в исходящих:
 
 ```bash
 curl -i "${BASE_URL}/api/me/friend-requests/incoming" \
   -H "X-User-Id: ${U2}"
-```
 
-#### Просмотр исходящих заявок
-
-```bash
 curl -i "${BASE_URL}/api/me/friend-requests/outgoing" \
   -H "X-User-Id: ${U1}"
 ```
 
-#### Принятие заявки получателем
+#### 6. Принятие, отклонение и отмена заявок
 
-Идентификатор запроса в друзья
-```bash
-REQUEST_ID="ИДЕНТИФИКАТОР"
-```
+Принятие заявки U1 → U2:
 
 ```bash
-curl -i -X POST "${BASE_URL}/api/friend-requests/${REQUEST_ID}/accept" \
+curl -i -X POST "${BASE_URL}/api/friend-requests/${ACCEPT_REQUEST_ID}/accept" \
   -H "X-User-Id: ${U2}"
 ```
 
-#### Отклонение заявки получателем
+Для отклонения создайте отдельную заявку U3 → U4 и сохраните её `id`:
 
 ```bash
-curl -i -X POST "${BASE_URL}/api/friend-requests/${REQUEST_ID}/reject" \
-  -H "X-User-Id: ${U2}"
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U3}" \
+  -d "{\"recipientId\":\"${U4}\"}"
+
+REJECT_REQUEST_ID="ID-ЗАЯВКИ-U3-U4"
+
+curl -i -X POST "${BASE_URL}/api/friend-requests/${REJECT_REQUEST_ID}/reject" \
+  -H "X-User-Id: ${U4}"
 ```
 
-#### Отмена заявки отправителем
+Для отмены создайте отдельную заявку U4 → U5 и сохраните её `id`:
 
 ```bash
-curl -i -X POST "${BASE_URL}/api/friend-requests/${REQUEST_ID}/cancel" \
-  -H "X-User-Id: ${U1}"
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U4}" \
+  -d "{\"recipientId\":\"${U5}\"}"
+
+CANCEL_REQUEST_ID="ID-ЗАЯВКИ-U4-U5"
+
+curl -i -X POST "${BASE_URL}/api/friend-requests/${CANCEL_REQUEST_ID}/cancel" \
+  -H "X-User-Id: ${U4}"
 ```
 
-#### Просмотр списка друзей
+#### 7. Просмотр списка друзей
+
+После принятия заявки пользователи появляются в списках друг друга:
 
 ```bash
 curl -i "${BASE_URL}/api/me/friends" \
   -H "X-User-Id: ${U1}"
+
+curl -i "${BASE_URL}/api/me/friends" \
+  -H "X-User-Id: ${U2}"
 ```
 
-#### Удаление дружбы
+#### 8. Удаление из друзей с сохранением истории приглашений
+
+Сначала создайте дружбу пригласившего с зарегистрированным по его коду пользователем:
 
 ```bash
-curl -i -X DELETE "${BASE_URL}/api/me/friends/${U2}" \
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U1}" \
+  -d "{\"recipientId\":\"${JOINED_USER_ID}\"}"
+
+HISTORY_REQUEST_ID="ID-ЗАЯВКИ-U1-USER7"
+
+curl -i -X POST "${BASE_URL}/api/friend-requests/${HISTORY_REQUEST_ID}/accept" \
+  -H "X-User-Id: ${JOINED_USER_ID}"
+```
+
+Удалите дружбу и повторно проверьте реферальную связь:
+
+```bash
+curl -i "${BASE_URL}/api/me/friends" \
+  -H "X-User-Id: ${U1}"
+
+curl -i "${BASE_URL}/api/me/friends" \
+  -H "X-User-Id: ${U2}"
+```
+
+#### 9. Обработка повторных и ошибочных запросов
+
+Повторное удаление дружбы возвращает `204`:
+
+```bash
+curl -i -X DELETE "${BASE_URL}/api/me/friends/${JOINED_USER_ID}" \
   -H "X-User-Id: ${U1}"
 ```
 
-#### Просмотр текущего пользователя
+Повторная регистрация с занятым логином возвращает `409`:
+
+```bash
+curl -i -X POST "${BASE_URL}/api/register" \
+  -H "Content-Type: application/json" \
+  -d '{"login":"user6"}'
+```
+
+Заявка самому себе возвращает `400`:
+
+```bash
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U1}" \
+  -d "{\"recipientId\":\"${U1}\"}"
+```
+
+Повторная открытая заявка возвращает прежний ID:
+
+```bash
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U3}" \
+  -d "{\"recipientId\":\"${U5}\"}"
+
+curl -i -X POST "${BASE_URL}/api/friend-requests" \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: ${U3}" \
+  -d "{\"recipientId\":\"${U5}\"}"
+```
+
+Данные текущего пользователя можно получить по установленной тестовой личности:
 
 ```bash
 curl -i "${BASE_URL}/me" \
   -H "X-User-Id: ${U1}"
+
+curl -i "${BASE_URL}/users/${U1}" \
+  -H "X-User-Id: ${U1}"
 ```
 
-#### Просмотр своих данных по ID
+#### 10. Сохранение данных после перезапуска приложения
+
+Получите данные, перезапустите контейнер приложения и повторите запрос. Ответ после перезапуска должен содержать те же данные:
 
 ```bash
-curl -i "${BASE_URL}/users/${U1}" \
+curl -i "${BASE_URL}/api/me/referrals" \
+  -H "X-User-Id: ${U1}"
+
+docker compose restart app
+
+curl -i "${BASE_URL}/api/me/referrals" \
   -H "X-User-Id: ${U1}"
 ```
 

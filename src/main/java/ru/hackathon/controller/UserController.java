@@ -2,6 +2,7 @@ package ru.hackathon.controller;
 
 import com.google.inject.Inject;
 import io.javalin.http.Context;
+import ru.hackathon.common.http.BadRequestException;
 import ru.hackathon.common.http.CurrentUserResolver;
 import ru.hackathon.dto.user.UserResponse;
 import ru.hackathon.model.User;
@@ -24,8 +25,9 @@ public final class UserController {
     }
 
     public void byId(Context ctx) {
-        var requestedId = UUID.fromString(ctx.pathParam("id"));
-        ctx.json(toResponse(users.requireAccessToUser(currentUser.resolve(ctx), requestedId)));
+        var currentUserId = currentUser.resolve(ctx);
+        var requestedId = userId(ctx);
+        ctx.json(toResponse(users.requireAccessToUser(currentUserId, requestedId)));
     }
 
     public void getReferralCode(Context ctx) {
@@ -45,5 +47,13 @@ public final class UserController {
 
     private static UserResponse toResponse(User user) {
         return new UserResponse(user.id(), user.login(), user.referralCode(), user.invitedById());
+    }
+
+    private static UUID userId(Context ctx) {
+        try {
+            return UUID.fromString(ctx.pathParam("id"));
+        } catch (IllegalArgumentException exception) {
+            throw new BadRequestException("INVALID_USER_ID", "ID пользователя должен быть корректным UUID");
+        }
     }
 }
